@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GitDragoon — Cliente Git Visual</title>
+  <meta name="description" content="Cliente Git visual con grafo de commits, soporte multi-proveedor, perfiles de identidad y resolución de conflictos. Disponible para Windows, macOS y Linux." />
+  <meta property="og:title" content="GitDragoon — Cliente Git Visual" />
+  <meta property="og:description" content="El cliente Git que merece tu repositorio." />
+  <meta property="og:type" content="website" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0c0c12;
+      --bg2:      #13131a;
+      --bg3:      #1a1a23;
+      --bg4:      #22222e;
+      --border:   #2a2a38;
+      --accent:   #1db8a0;
+      --accent2:  #16a08a;
+      --accent3:  #0d7a68;
+      --purple:   #7c6ee6;
+      --blue:     #4a90d9;
+      --ok:       #36b37e;
+      --warn:     #d4a72c;
+      --danger:   #e5534b;
+      --fg:       #e1e4e8;
+      --muted:    #8b93a1;
+      --mono:     'JetBrains Mono', monospace;
+      --sans:     'Inter', system-ui, sans-serif;
+      --radius:   12px;
+      --shadow:   0 20px 60px rgba(0,0,0,.5);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg2); }
+    ::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 3px; }
+
+    /* ── Utilities ── */
+    .container { max-width: 1140px; margin: 0 auto; padding: 0 24px; }
+    .tag {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: .72rem; font-weight: 600; letter-spacing: .08em;
+      text-transform: uppercase; color: var(--accent);
+      background: rgba(29,184,160,.1); border: 1px solid rgba(29,184,160,.25);
+      padding: 4px 10px; border-radius: 99px;
+    }
+    .gradient-text {
+      background: linear-gradient(135deg, #fff 0%, var(--accent) 50%, var(--purple) 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .section { padding: 96px 0; }
+    .section-sm { padding: 64px 0; }
+    h2.section-title { font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 800; line-height: 1.2; margin-bottom: 16px; }
+    p.section-sub { font-size: 1.05rem; color: var(--muted); max-width: 560px; }
+    .section-header { margin-bottom: 56px; }
+
+    /* ── Navigation ── */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      background: rgba(12,12,18,.8); backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 60px; max-width: 1140px; margin: 0 auto; padding: 0 24px;
+    }
+    .nav-logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+    .nav-logo-icon {
+      width: 34px; height: 34px; border-radius: 8px;
+      background: rgba(29,184,160,.15); border: 1px solid rgba(29,184,160,.3);
+      display: flex; align-items: center; justify-content: center; font-size: 18px;
+    }
+    .nav-logo-name { font-weight: 700; font-size: 1rem; color: var(--fg); }
+    .nav-right { display: flex; align-items: center; gap: 12px; }
+
+    .nav-links { display: flex; gap: 4px; }
+    .nav-links a {
+      font-size: .875rem; color: var(--muted); text-decoration: none;
+      padding: 6px 12px; border-radius: 7px; transition: color .15s, background .15s;
+    }
+    .nav-links a:hover { color: var(--fg); background: var(--bg3); }
+
+    .lang-btn {
+      display: flex; align-items: center; gap: 6px;
+      font-size: .8rem; font-weight: 600; color: var(--muted);
+      background: var(--bg3); border: 1px solid var(--border);
+      padding: 5px 12px; border-radius: 7px; cursor: pointer;
+      transition: all .15s; font-family: var(--sans);
+    }
+    .lang-btn:hover { color: var(--fg); border-color: var(--accent); }
+    .lang-btn .flag { font-size: 14px; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: .875rem; font-weight: 600; font-family: var(--sans);
+      text-decoration: none; border-radius: 9px; cursor: pointer;
+      transition: all .18s; border: none; white-space: nowrap;
+    }
+    .btn-primary {
+      background: var(--accent); color: #0d1f1c; padding: 10px 22px;
+    }
+    .btn-primary:hover { background: var(--accent2); transform: translateY(-1px); box-shadow: 0 8px 24px rgba(29,184,160,.35); }
+    .btn-ghost {
+      background: transparent; color: var(--muted); border: 1px solid var(--border); padding: 9px 20px;
+    }
+    .btn-ghost:hover { color: var(--fg); border-color: var(--fg); }
+    .btn-lg { padding: 14px 32px; font-size: 1rem; border-radius: 11px; }
+
+    /* ── Hero ── */
+    .hero {
+      min-height: 100vh; display: flex; align-items: center;
+      padding-top: 60px; position: relative; overflow: hidden;
+    }
+    .hero-bg {
+      position: absolute; inset: 0; pointer-events: none;
+    }
+    .hero-bg-glow {
+      position: absolute; border-radius: 50%; filter: blur(120px); opacity: .18;
+    }
+    .glow1 { width: 600px; height: 600px; background: var(--accent); top: -100px; right: -100px; }
+    .glow2 { width: 400px; height: 400px; background: var(--purple); bottom: -80px; left: -80px; }
+    .glow3 { width: 300px; height: 300px; background: var(--blue); top: 50%; left: 40%; opacity: .1; }
+
+    .hero-grid {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 60px; align-items: center; padding: 80px 0;
+    }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: .78rem; font-weight: 600; color: var(--accent);
+      background: rgba(29,184,160,.08); border: 1px solid rgba(29,184,160,.2);
+      padding: 5px 12px; border-radius: 99px; margin-bottom: 24px;
+    }
+    .hero-badge-dot { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; animation: pulse 2s ease infinite; }
+    @keyframes pulse { 0%,100% { opacity:1 } 50% { opacity:.3 } }
+
+    .hero h1 {
+      font-size: clamp(2.4rem, 5vw, 3.8rem); font-weight: 900;
+      line-height: 1.1; margin-bottom: 24px; letter-spacing: -.02em;
+    }
+    .hero-sub { font-size: 1.1rem; color: var(--muted); margin-bottom: 36px; max-width: 480px; }
+    .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 48px; }
+    .hero-meta { display: flex; gap: 24px; flex-wrap: wrap; }
+    .hero-meta-item { display: flex; align-items: center; gap: 7px; font-size: .82rem; color: var(--muted); }
+    .hero-meta-item svg { color: var(--accent); }
+
+    /* ── App Mockup ── */
+    .mockup {
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: 14px; overflow: hidden; box-shadow: var(--shadow);
+      position: relative;
+    }
+    .mockup-bar {
+      background: var(--bg); padding: 10px 16px;
+      display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border);
+    }
+    .dot { width: 11px; height: 11px; border-radius: 50%; }
+    .dot-r { background: #e5534b; }
+    .dot-y { background: #d4a72c; }
+    .dot-g { background: #36b37e; }
+    .mock-tabs {
+      flex: 1; display: flex; gap: 4px; margin-left: 12px;
+    }
+    .mock-tab {
+      font-size: .7rem; color: var(--muted); font-family: var(--mono);
+      padding: 3px 10px; border-radius: 5px; border: 1px solid var(--border); background: var(--bg2);
+    }
+    .mock-tab.active { color: var(--fg); background: var(--bg3); border-color: var(--accent); }
+    .mockup-body { display: flex; height: 340px; }
+    .mock-sidebar {
+      width: 150px; shrink: 0; background: var(--bg); border-right: 1px solid var(--border);
+      padding: 12px 0; overflow: hidden;
+    }
+    .mock-section-label {
+      font-size: .6rem; font-weight: 700; letter-spacing: .1em;
+      text-transform: uppercase; color: var(--muted); padding: 6px 12px 4px;
+    }
+    .mock-branch {
+      font-size: .68rem; font-family: var(--mono); color: var(--muted);
+      padding: 4px 12px; display: flex; align-items: center; gap: 6px;
+      white-space: nowrap; overflow: hidden;
+    }
+    .mock-branch.active { color: var(--accent); background: rgba(29,184,160,.08); }
+    .mock-branch-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+    .mock-main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .mock-graph { flex: 1; padding: 16px; overflow: hidden; position: relative; }
+    .commit-row {
+      display: flex; align-items: center; gap: 10px; margin-bottom: 18px;
+      font-size: .68rem; font-family: var(--mono);
+    }
+    .commit-track {
+      position: relative; width: 40px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .commit-line {
+      position: absolute; width: 2px; background: var(--border); top: -18px; bottom: -18px;
+    }
+    .commit-line-branch {
+      position: absolute; width: 2px; left: 14px; top: -18px; bottom: -18px;
+    }
+    .commit-dot {
+      width: 10px; height: 10px; border-radius: 50%; border: 2px solid;
+      background: var(--bg2); position: relative; z-index: 1; flex-shrink: 0;
+    }
+    .commit-info { flex: 1; min-width: 0; }
+    .commit-msg { color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .commit-meta { color: var(--muted); font-size: .6rem; margin-top: 1px; }
+    .commit-ref {
+      font-size: .58rem; font-weight: 700; padding: 1px 6px; border-radius: 4px;
+      flex-shrink: 0;
+    }
+    .ref-main { background: rgba(29,184,160,.15); color: var(--accent); border: 1px solid rgba(29,184,160,.3); }
+    .ref-remote { background: rgba(74,144,217,.12); color: var(--blue); border: 1px solid rgba(74,144,217,.25); }
+    .ref-tag { background: rgba(212,167,44,.12); color: var(--warn); border: 1px solid rgba(212,167,44,.25); }
+    .ref-branch { background: rgba(124,110,230,.12); color: var(--purple); border: 1px solid rgba(124,110,230,.25); }
+
+    .mock-status-bar {
+      background: var(--bg); border-top: 1px solid var(--border);
+      display: flex; align-items: center; gap: 16px;
+      padding: 5px 14px; font-size: .62rem; font-family: var(--mono);
+    }
+    .mock-status-item { display: flex; align-items: center; gap: 4px; color: var(--muted); }
+
+    /* ── Feature cards ── */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 20px;
+    }
+    .feature-card {
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 28px;
+      transition: border-color .2s, transform .2s, box-shadow .2s;
+      position: relative; overflow: hidden;
+    }
+    .feature-card::before {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(29,184,160,.05) 0%, transparent 60%);
+      opacity: 0; transition: opacity .2s;
+    }
+    .feature-card:hover { border-color: rgba(29,184,160,.4); transform: translateY(-3px); box-shadow: 0 12px 40px rgba(0,0,0,.4); }
+    .feature-card:hover::before { opacity: 1; }
+    .feature-icon {
+      width: 44px; height: 44px; border-radius: 10px; margin-bottom: 18px;
+      background: rgba(29,184,160,.1); border: 1px solid rgba(29,184,160,.2);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .feature-icon svg { width: 22px; height: 22px; color: var(--accent); }
+    .feature-card h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: 8px; }
+    .feature-card p { font-size: .875rem; color: var(--muted); line-height: 1.6; }
+    .feature-list { margin-top: 14px; display: flex; flex-direction: column; gap: 5px; }
+    .feature-list li {
+      font-size: .8rem; color: var(--muted); display: flex; align-items: center; gap: 8px; list-style: none;
+    }
+    .feature-list li::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+
+    /* ── Providers ── */
+    .providers-strip {
+      display: flex; flex-wrap: wrap; gap: 16px; justify-content: center;
+    }
+    .provider-card {
+      display: flex; align-items: center; gap: 12px;
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px 22px;
+      transition: border-color .2s, transform .15s;
+    }
+    .provider-card:hover { border-color: rgba(29,184,160,.4); transform: translateY(-2px); }
+    .provider-icon { font-size: 22px; }
+    .provider-name { font-size: .875rem; font-weight: 600; color: var(--fg); }
+    .provider-note { font-size: .72rem; color: var(--muted); margin-top: 1px; }
+
+    /* ── Themes ── */
+    .themes-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px;
+    }
+    .theme-card {
+      border-radius: 10px; overflow: hidden; border: 2px solid var(--border);
+      transition: border-color .2s, transform .15s; cursor: default;
+    }
+    .theme-card:hover { border-color: rgba(29,184,160,.5); transform: scale(1.02); }
+    .theme-preview { height: 80px; position: relative; overflow: hidden; }
+    .theme-bar {
+      position: absolute; top: 0; left: 0; right: 0; height: 26px;
+      display: flex; align-items: center; padding: 0 8px; gap: 5px;
+    }
+    .theme-dot { width: 7px; height: 7px; border-radius: 50%; }
+    .theme-side {
+      position: absolute; left: 0; top: 26px; bottom: 0; width: 38px;
+    }
+    .theme-main {
+      position: absolute; left: 38px; top: 26px; right: 0; bottom: 0;
+    }
+    .theme-line {
+      height: 6px; margin: 8px 8px 0; border-radius: 3px; opacity: .4;
+    }
+    .theme-name {
+      font-size: .8rem; font-weight: 600; text-align: center;
+      padding: 9px; background: var(--bg3); color: var(--fg);
+    }
+
+    /* ── Stats ── */
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px;
+    }
+    .stat-card {
+      text-align: center; padding: 32px 20px;
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .stat-value { font-size: 2.8rem; font-weight: 900; color: var(--accent); line-height: 1; margin-bottom: 8px; }
+    .stat-label { font-size: .875rem; color: var(--muted); }
+
+    /* ── Git graph section ── */
+    .graph-section {
+      background: var(--bg2); border-radius: 18px;
+      border: 1px solid var(--border); overflow: hidden;
+    }
+    .graph-header {
+      background: var(--bg); padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 10px;
+    }
+    .graph-header-title { font-size: .875rem; font-weight: 600; }
+    .graph-header-sub { font-size: .78rem; color: var(--muted); margin-left: auto; }
+    .graph-body { padding: 20px; }
+
+    .big-commit-row {
+      display: flex; align-items: center; gap: 14px; padding: 10px 0;
+      border-bottom: 1px solid rgba(255,255,255,.04);
+    }
+    .big-commit-row:last-child { border-bottom: none; }
+    .graph-track { position: relative; width: 60px; height: 24px; flex-shrink: 0; }
+    .gtl { position: absolute; width: 2px; border-radius: 1px; }
+    .gtn { position: absolute; width: 12px; height: 12px; border-radius: 50%; border: 2px solid; background: var(--bg2); z-index: 1; }
+    .big-commit-info { flex: 1; min-width: 0; }
+    .big-commit-msg { font-size: .875rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .big-commit-meta { font-size: .75rem; color: var(--muted); margin-top: 3px; font-family: var(--mono); }
+    .big-commit-refs { display: flex; gap: 5px; flex-shrink: 0; }
+
+    /* ── CTA ── */
+    .cta-section {
+      background: linear-gradient(135deg, rgba(29,184,160,.12) 0%, rgba(124,110,230,.08) 100%);
+      border: 1px solid rgba(29,184,160,.2);
+      border-radius: 20px; padding: 72px 48px; text-align: center;
+      position: relative; overflow: hidden;
+    }
+    .cta-section::before {
+      content: ''; position: absolute; top: -60px; right: -60px;
+      width: 200px; height: 200px; border-radius: 50%;
+      background: var(--accent); filter: blur(80px); opacity: .12;
+    }
+    .cta-section h2 { font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 800; margin-bottom: 16px; }
+    .cta-section p { font-size: 1.05rem; color: var(--muted); margin-bottom: 36px; }
+    .cta-actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+    .platform-chips { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 24px; }
+    .platform-chip {
+      font-size: .78rem; color: var(--muted); background: var(--bg3);
+      border: 1px solid var(--border); padding: 4px 12px; border-radius: 99px;
+      display: flex; align-items: center; gap: 5px;
+    }
+
+    /* ── Footer ── */
+    footer {
+      border-top: 1px solid var(--border); padding: 40px 0;
+      color: var(--muted); font-size: .85rem;
+    }
+    .footer-inner {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px;
+    }
+    .footer-logo { display: flex; align-items: center; gap: 9px; font-weight: 700; color: var(--fg); font-size: .9rem; }
+    .footer-links { display: flex; gap: 20px; }
+    .footer-links a { color: var(--muted); text-decoration: none; transition: color .15s; }
+    .footer-links a:hover { color: var(--accent); }
+
+    /* ── Scroll animations ── */
+    .reveal { opacity: 0; transform: translateY(28px); transition: opacity .55s ease, transform .55s ease; }
+    .reveal.visible { opacity: 1; transform: none; }
+
+    /* ── Divider ── */
+    .divider { height: 1px; background: var(--border); margin: 0; }
+
+    /* ── Responsive ── */
+    @media (max-width: 900px) {
+      .hero-grid { grid-template-columns: 1fr; gap: 48px; text-align: center; }
+      .hero-sub { margin: 0 auto 36px; }
+      .hero-actions { justify-content: center; }
+      .hero-meta { justify-content: center; }
+      .nav-links { display: none; }
+      .mockup { display: none; }
+    }
+    @media (max-width: 600px) {
+      .section { padding: 64px 0; }
+      .cta-section { padding: 48px 24px; }
+      .stat-value { font-size: 2.2rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══ NAVIGATION ══════════════════════════════════════════════════════════ -->
+<nav>
+  <div class="nav-inner">
+    <a href="#" class="nav-logo">
+      <div class="nav-logo-icon">🐉</div>
+      <span class="nav-logo-name">GitDragoon</span>
+    </a>
+
+    <div class="nav-links">
+      <a href="#features"   data-i18n="nav_features">Características</a>
+      <a href="#providers"  data-i18n="nav_providers">Proveedores</a>
+      <a href="#themes"     data-i18n="nav_themes">Temas</a>
+      <a href="#download"   data-i18n="nav_download">Descargar</a>
+    </div>
+
+    <div class="nav-right">
+      <button class="lang-btn" onclick="toggleLang()" id="lang-toggle">
+        <span class="flag" id="lang-flag">🇬🇧</span>
+        <span id="lang-label">English</span>
+      </button>
+      <a href="#download" class="btn btn-primary" data-i18n="nav_cta">Descargar</a>
+    </div>
+  </div>
+</nav>
+
+<!-- ══ HERO ════════════════════════════════════════════════════════════════ -->
+<section class="hero">
+  <div class="hero-bg">
+    <div class="hero-bg-glow glow1"></div>
+    <div class="hero-bg-glow glow2"></div>
+    <div class="hero-bg-glow glow3"></div>
+  </div>
+  <div class="container">
+    <div class="hero-grid">
+      <div>
+        <div class="hero-badge">
+          <div class="hero-badge-dot"></div>
+          <span data-i18n="hero_badge">Código abierto · Multiplataforma</span>
+        </div>
+        <h1 class="gradient-text" data-i18n="hero_title">El cliente Git que merece tu repositorio</h1>
+        <p class="hero-sub" data-i18n="hero_sub">Grafo de commits visual, integraciones con GitHub, GitLab, Bitbucket y más. Rápido, hermoso y libre.</p>
+        <div class="hero-actions">
+          <a href="#download" class="btn btn-primary btn-lg" data-i18n="hero_cta_primary">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Descargar gratis
+          </a>
+          <a href="https://github.com" class="btn btn-ghost btn-lg" data-i18n="hero_cta_secondary">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.477 2 2 6.477 2 12c0 4.42 2.865 8.17 6.839 9.49.5.092.682-.217.682-.482 0-.237-.008-.866-.013-1.7-2.782.603-3.369-1.342-3.369-1.342-.454-1.155-1.11-1.463-1.11-1.463-.908-.62.069-.608.069-.608 1.003.07 1.531 1.03 1.531 1.03.892 1.529 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.269 2.75 1.025A9.578 9.578 0 0 1 12 6.836a9.59 9.59 0 0 1 2.504.337c1.909-1.294 2.747-1.025 2.747-1.025.546 1.377.202 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.741 0 .267.18.579.688.481C19.138 20.165 22 16.418 22 12c0-5.523-4.477-10-10-10z"/></svg>
+            Ver en GitHub
+          </a>
+        </div>
+        <div class="hero-meta">
+          <div class="hero-meta-item">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+            <span data-i18n="hero_meta_1">Windows · macOS · Linux</span>
+          </div>
+          <div class="hero-meta-item">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+            <span data-i18n="hero_meta_2">100% gratuito</span>
+          </div>
+          <div class="hero-meta-item">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+            <span data-i18n="hero_meta_3">Sin cuenta requerida</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- App mockup -->
+      <div>
+        <div class="mockup">
+          <div class="mockup-bar">
+            <div class="dot dot-r"></div>
+            <div class="dot dot-y"></div>
+            <div class="dot dot-g"></div>
+            <div class="mock-tabs">
+              <div class="mock-tab active">mi-proyecto</div>
+              <div class="mock-tab">api-server</div>
+              <div class="mock-tab" style="opacity:.5">+</div>
+            </div>
+          </div>
+          <div class="mockup-body">
+            <div class="mock-sidebar">
+              <div class="mock-section-label">RAMAS</div>
+              <div class="mock-branch active"><div class="mock-branch-dot" style="background:var(--accent)"></div>main</div>
+              <div class="mock-branch"><div class="mock-branch-dot" style="background:var(--purple)"></div>feature/auth</div>
+              <div class="mock-branch"><div class="mock-branch-dot" style="background:var(--blue)"></div>fix/ui</div>
+              <div class="mock-branch"><div class="mock-branch-dot" style="background:var(--warn)"></div>release/1.2</div>
+              <div class="mock-section-label" style="margin-top:12px">REMOTAS</div>
+              <div class="mock-branch"><div class="mock-branch-dot" style="background:var(--muted);opacity:.5"></div>origin/main</div>
+              <div class="mock-branch"><div class="mock-branch-dot" style="background:var(--muted);opacity:.5"></div>origin/dev</div>
+              <div class="mock-section-label" style="margin-top:12px">PULL REQUESTS</div>
+              <div class="mock-branch"><span style="color:var(--ok)">▶</span> #12 auth</div>
+              <div class="mock-branch"><span style="color:var(--warn)">▶</span> #11 fix</div>
+            </div>
+            <div class="mock-main">
+              <div class="mock-graph">
+                <!-- Commit 1 -->
+                <div class="commit-row">
+                  <div class="commit-track">
+                    <div class="commit-line" style="background:var(--accent);top:50%"></div>
+                    <div class="commit-dot" style="border-color:var(--accent)"></div>
+                  </div>
+                  <div class="commit-info">
+                    <div class="commit-msg">add: splash screen animation</div>
+                    <div class="commit-meta">Hermes · hace 2h · a3f19e</div>
+                  </div>
+                  <div class="commit-ref ref-main">main</div>
+                  <div class="commit-ref ref-remote">HEAD</div>
+                </div>
+                <!-- Commit 2 (rama) -->
+                <div class="commit-row">
+                  <div class="commit-track">
+                    <div class="commit-line" style="background:var(--accent);"></div>
+                    <div class="commit-line-branch" style="background:var(--purple)"></div>
+                    <div class="commit-dot" style="border-color:var(--purple);margin-left:14px"></div>
+                  </div>
+                  <div class="commit-info">
+                    <div class="commit-msg">feat: multi-profile integrations</div>
+                    <div class="commit-meta">Hermes · hace 5h · b12cc3</div>
+                  </div>
+                  <div class="commit-ref ref-branch">feature/auth</div>
+                </div>
+                <!-- Commit 3 -->
+                <div class="commit-row">
+                  <div class="commit-track">
+                    <div class="commit-line" style="background:var(--accent)"></div>
+                    <div class="commit-dot" style="border-color:var(--accent)"></div>
+                  </div>
+                  <div class="commit-info">
+                    <div class="commit-msg">fix: clone modal cache key mismatch</div>
+                    <div class="commit-meta">Hermes · ayer · f8a011</div>
+                  </div>
+                  <div class="commit-ref ref-tag">v1.0.2</div>
+                </div>
+                <!-- Commit 4 -->
+                <div class="commit-row">
+                  <div class="commit-track">
+                    <div class="commit-line" style="background:var(--accent);bottom:50%"></div>
+                    <div class="commit-dot" style="border-color:var(--accent)"></div>
+                  </div>
+                  <div class="commit-info">
+                    <div class="commit-msg">add: pull request conflict detection</div>
+                    <div class="commit-meta">Hermes · hace 3 días · 9e7b55</div>
+                  </div>
+                </div>
+              </div>
+              <div class="mock-status-bar">
+                <div class="mock-status-item" style="color:var(--accent)">⬡ main</div>
+                <div class="mock-status-item">↑2 ↓0</div>
+                <div class="mock-status-item">247 commits</div>
+                <div class="mock-status-item" style="color:var(--ok)">✓ limpio</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ STATS ════════════════════════════════════════════════════════════════ -->
+<div class="divider"></div>
+<section class="section-sm">
+  <div class="container">
+    <div class="stats-grid reveal">
+      <div class="stat-card">
+        <div class="stat-value">6+</div>
+        <div class="stat-label" data-i18n="stat_providers">Proveedores soportados</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">6</div>
+        <div class="stat-label" data-i18n="stat_themes">Temas visuales</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">∞</div>
+        <div class="stat-label" data-i18n="stat_profiles">Perfiles de identidad</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">3</div>
+        <div class="stat-label" data-i18n="stat_platforms">Plataformas</div>
+      </div>
+    </div>
+  </div>
+</section>
+<div class="divider"></div>
+
+<!-- ══ FEATURES ════════════════════════════════════════════════════════════ -->
+<section class="section" id="features">
+  <div class="container">
+    <div class="section-header reveal">
+      <div class="tag" data-i18n="features_tag">Características</div>
+      <h2 class="section-title" style="margin-top:14px" data-i18n="features_title">Todo lo que necesitas para dominar Git</h2>
+      <p class="section-sub" data-i18n="features_sub">Desde el grafo de commits hasta la resolución de conflictos, GitDragoon te tiene cubierto.</p>
+    </div>
+
+    <div class="features-grid">
+
+      <!-- Grafo de commits -->
+      <div class="feature-card reveal">
+        <div class="feature-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/>
+            <path d="M6 9v3M18 9v1.5M6 12l6 3M18 10.5L12 15"/>
+          </svg>
+        </div>
+        <h3 data-i18n="f1_title">Grafo de commits visual</h3>
+        <p data-i18n="f1_desc">Visualiza el historial completo de tu repositorio con ramas, merges, tags y referencias coloreadas. Selecciona cualquier commit para ver sus detalles y diff.</p>
+        <ul class="feature-list">
+          <li data-i18n="f1_l1">Ramas y merges con color por línea</li>
+          <li data-i18n="f1_l2">Avatares de autores (Gravatar)</li>
+          <li data-i18n="f1_l3">Tags, referencias remotas y HEAD</li>
+          <li data-i18n="f1_l4">Diff de archivos por commit</li>
+        </ul>
+      </div>
+
+      <!-- Gestión de ramas -->
+      <div class="feature-card reveal">
+        <div class="feature-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/>
+            <circle cx="6" cy="18" r="3"/><circle cx="6" cy="6" r="3"/>
+            <path d="M18 9a9 9 0 0 1-9 9"/>
+          </svg>
+        </div>
+        <h3 data-i18n="f2_title">Gestión completa de ramas</h3>
+        <p data-i18n="f2_desc">Crea, cambia, fusiona, rebasa y elimina ramas desde la interfaz. Con soporte para stashes, cherry-pick, revert y operaciones avanzadas.</p>
+        <ul class="feature-list">
+          <li data-i18n="f2_l1">Merge y Rebase con un clic</li>
+          <li data-i18n="f2_l2">Stash con mensaje personalizado</li>
+          <li data-i18n="f2_l3">Cherry-pick y revert de commits</li>
+          <li data-i18n="f2_l4">Set upstream / tracking branch</li>
+        </ul>
+      </div>
+
+      <!-- Pull Requests -->
+      <div class="feature-card reveal">
+        <div class="feature-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>
+            <path d="M6 9v6M15.7 16.3l-7.4-4.6"/>
+          </svg>
+        </div>
+        <h3 data-i18n="f3_title">Pull Requests e Issues</h3>
+        <p data-i18n="f3_desc">Crea, visualiza y fusiona Pull Requests directamente desde la app. Con 3 métodos de merge y resolución de conflictos integrada.</p>
+        <ul class="feature-list">
+          <li data-i18n="f3_l1">Merge commit / Squash / Rebase</li>
+          <li data-i18n="f3_l2">Detector de conflictos local</li>
+          <li data-i18n="f3_l3">Issues con creación de rama automática</li>
+          <li data-i18n="f3_l4">Ver archivos modificados por PR</li>
+        </ul>
+      </div>
+
+      <!-- Resolución de conflictos -->
+      <div class="feature-card reveal">
+        <div class="feature-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="3" y="3" width="8" height="18" rx="1"/><rect x="13" y="3" width="8" height="18" rx="1"/>
+            <path d="M7 8h0M17 8h0M7 12h0M17 12h0"/>
+          </svg>
+        </div>
+        <h3 data-i18n="f4_title">Resolución de conflictos</h3>
+        <p data-i18n="f4_desc">Editor de conflictos con vista de 4 paneles: BASE, LOCAL, REMOTO y RESULTADO. Resuelve conflictos visualmente sin salir de la app.</p>
+        <ul class="feature-list">
+          <li data-i18n="f4_l1">Vista BASE / OURS / THEIRS / RESULTADO</li>
+          <li data-i18n="f4_l2">Contador de conflictos restantes</li>
+          <li data-i18n="f4_l3">Stage automático al resolver</li>
+          <li data-i18n="f4_l4">Soporte para merge y rebase</li>
+        </ul>
+      </div>
+
+      <!-- Perfiles -->
+      <div class="feature-card reveal">
+        <div class="feature-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="8" r="4"/>
+            <path d="M6 20v-1a6 6 0 0 1 12 0v1"/>
+            <circle cx="19" cy="8" r="2.5" fill="currentColor" stroke="none" opacity=".5"/>
+          </svg>
+        </div>
+        <h3 data-i18n="f5_title">Perfiles de identidad</h3>
+        <p data-i18n="f5_desc">Administra múltiples identidades Git con nombre, email y avatar personalizado. Cambia de perfil con un clic para proyectos personales, trabajo o clientes.</p>
+        <ul class="feature-list">
+          <li data-i18n="f5_l1">Perfiles con avatar de dragón personalizado</li>
+          <li data-i18n="f5_l2">Integraciones aisladas por perfil</li>
+          <li data-i18n="f5_l3">Cambio rápido desde la barra superior</li>
+          <li data-i18n="f5_l4">GPG signing por perfil</li>
+        </ul>
+      </div>
+
+      <!-- UX -->
+      <div class="feature-card reveal">
+        <div class="feature-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="3" y="3" width="18" height="18" rx="3"/>
+            <path d="M3 9h18M9 21V9"/>
+          </svg>
+        </div>
+        <h3 data-i18n="f6_title">Interfaz poderosa</h3>
+        <p data-i18n="f6_desc">Múltiples repositorios en pestañas, paneles redimensionables, paleta de comandos global, 6 temas visuales y atajos de teclado configurables.</p>
+        <ul class="feature-list">
+          <li data-i18n="f6_l1">Command Palette (Ctrl+P)</li>
+          <li data-i18n="f6_l2">Pestañas fijables (pin tabs)</li>
+          <li data-i18n="f6_l3">Paneles colapsables con rail de iconos</li>
+          <li data-i18n="f6_l4">Notificaciones toast en tiempo real</li>
+        </ul>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ══ PROVIDERS ═══════════════════════════════════════════════════════════ -->
+<div class="divider"></div>
+<section class="section" id="providers">
+  <div class="container">
+    <div class="section-header reveal" style="text-align:center">
+      <div class="tag" data-i18n="providers_tag">Integraciones</div>
+      <h2 class="section-title" style="margin-top:14px" data-i18n="providers_title">Conecta con tus proveedores favoritos</h2>
+      <p class="section-sub" style="margin:0 auto" data-i18n="providers_sub">Autenticación segura con token. Conecta múltiples cuentas y asígnalas a diferentes perfiles.</p>
+    </div>
+
+    <div class="providers-strip reveal">
+      <div class="provider-card">
+        <span class="provider-icon">🐙</span>
+        <div>
+          <div class="provider-name">GitHub</div>
+          <div class="provider-note">github.com</div>
+        </div>
+      </div>
+      <div class="provider-card">
+        <span class="provider-icon">🏢</span>
+        <div>
+          <div class="provider-name">GitHub Enterprise</div>
+          <div class="provider-note" data-i18n="provider_custom_host">Host personalizado</div>
+        </div>
+      </div>
+      <div class="provider-card">
+        <span class="provider-icon">🦊</span>
+        <div>
+          <div class="provider-name">GitLab</div>
+          <div class="provider-note">gitlab.com</div>
+        </div>
+      </div>
+      <div class="provider-card">
+        <span class="provider-icon">🖥️</span>
+        <div>
+          <div class="provider-name">GitLab Self-Hosted</div>
+          <div class="provider-note" data-i18n="provider_custom_host">Host personalizado</div>
+        </div>
+      </div>
+      <div class="provider-card">
+        <span class="provider-icon">🪣</span>
+        <div>
+          <div class="provider-name">Bitbucket</div>
+          <div class="provider-note">bitbucket.org</div>
+        </div>
+      </div>
+      <div class="provider-card">
+        <span class="provider-icon">☁️</span>
+        <div>
+          <div class="provider-name">Azure DevOps</div>
+          <div class="provider-note">dev.azure.com</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ THEMES ══════════════════════════════════════════════════════════════ -->
+<div class="divider"></div>
+<section class="section" id="themes">
+  <div class="container">
+    <div class="section-header reveal">
+      <div class="tag" data-i18n="themes_tag">Temas</div>
+      <h2 class="section-title" style="margin-top:14px" data-i18n="themes_title">6 temas, tu estilo</h2>
+      <p class="section-sub" data-i18n="themes_sub">Desde el clásico oscuro hasta el ligero Solarized. Incluye seguimiento del tema del sistema operativo.</p>
+    </div>
+
+    <div class="themes-grid reveal">
+      <!-- Dark -->
+      <div class="theme-card">
+        <div class="theme-preview" style="background:#1e1e24">
+          <div class="theme-bar" style="background:#191920">
+            <div class="theme-dot" style="background:#e5534b"></div>
+            <div class="theme-dot" style="background:#d4a72c"></div>
+            <div class="theme-dot" style="background:#36b37e"></div>
+          </div>
+          <div class="theme-side" style="background:#191920; border-right:1px solid #2f2f39">
+            <div class="theme-line" style="background:#1db8a0;height:4px;margin-top:10px"></div>
+            <div class="theme-line" style="background:#8b93a1;margin-top:6px"></div>
+            <div class="theme-line" style="background:#8b93a1;margin-top:4px"></div>
+          </div>
+          <div class="theme-main" style="background:#1e1e24">
+            <div class="theme-line" style="background:#e1e4e8;width:70%;margin-top:10px"></div>
+            <div class="theme-line" style="background:#8b93a1;width:50%;margin-top:6px"></div>
+            <div class="theme-line" style="background:#1db8a0;width:40%;margin-top:6px"></div>
+          </div>
+        </div>
+        <div class="theme-name" data-i18n="theme_dark">Oscuro</div>
+      </div>
+
+      <!-- Midnight -->
+      <div class="theme-card">
+        <div class="theme-preview" style="background:#0d1117">
+          <div class="theme-bar" style="background:#090c10">
+            <div class="theme-dot" style="background:#e5534b"></div>
+            <div class="theme-dot" style="background:#d4a72c"></div>
+            <div class="theme-dot" style="background:#36b37e"></div>
+          </div>
+          <div class="theme-side" style="background:#090c10; border-right:1px solid #21262d">
+            <div class="theme-line" style="background:#1db8a0;height:4px;margin-top:10px"></div>
+            <div class="theme-line" style="background:#6e7681;margin-top:6px"></div>
+            <div class="theme-line" style="background:#6e7681;margin-top:4px"></div>
+          </div>
+          <div class="theme-main" style="background:#0d1117">
+            <div class="theme-line" style="background:#c9d1d9;width:70%;margin-top:10px"></div>
+            <div class="theme-line" style="background:#6e7681;width:50%;margin-top:6px"></div>
+            <div class="theme-line" style="background:#1db8a0;width:40%;margin-top:6px"></div>
+          </div>
+        </div>
+        <div class="theme-name">Midnight</div>
+      </div>
+
+      <!-- Darcula -->
+      <div class="theme-card">
+        <div class="theme-preview" style="background:#2b2b2b">
+          <div class="theme-bar" style="background:#3c3f41">
+            <div class="theme-dot" style="background:#e5534b"></div>
+            <div class="theme-dot" style="background:#d4a72c"></div>
+            <div class="theme-dot" style="background:#36b37e"></div>
+          </div>
+          <div class="theme-side" style="background:#3c3f41; border-right:1px solid #555">
+            <div class="theme-line" style="background:#cc7832;height:4px;margin-top:10px"></div>
+            <div class="theme-line" style="background:#808080;margin-top:6px"></div>
+            <div class="theme-line" style="background:#808080;margin-top:4px"></div>
+          </div>
+          <div class="theme-main" style="background:#2b2b2b">
+            <div class="theme-line" style="background:#bbbbbb;width:70%;margin-top:10px"></div>
+            <div class="theme-line" style="background:#808080;width:50%;margin-top:6px"></div>
+            <div class="theme-line" style="background:#6897bb;width:40%;margin-top:6px"></div>
+          </div>
+        </div>
+        <div class="theme-name" style="background:#3c3f41;color:#bbbbbb">Darcula</div>
+      </div>
+
+      <!-- Light -->
+      <div class="theme-card">
+        <div class="theme-preview" style="background:#f5f5f5">
+          <div class="theme-bar" style="background:#ececec">
+            <div class="theme-dot" style="background:#e5534b"></div>
+            <div class="theme-dot" style="background:#d4a72c"></div>
+            <div class="theme-dot" style="background:#36b37e"></div>
+          </div>
+          <div class="theme-side" style="background:#e8e8e8; border-right:1px solid #ccc">
+            <div class="theme-line" style="background:#1db8a0;height:4px;margin-top:10px"></div>
+            <div class="theme-line" style="background:#888;margin-top:6px"></div>
+            <div class="theme-line" style="background:#888;margin-top:4px"></div>
+          </div>
+          <div class="theme-main" style="background:#f5f5f5">
+            <div class="theme-line" style="background:#333;width:70%;margin-top:10px"></div>
+            <div class="theme-line" style="background:#888;width:50%;margin-top:6px"></div>
+            <div class="theme-line" style="background:#1db8a0;width:40%;margin-top:6px"></div>
+          </div>
+        </div>
+        <div class="theme-name" style="background:#e8e8e8;color:#333" data-i18n="theme_light">Claro</div>
+      </div>
+
+      <!-- Solarized -->
+      <div class="theme-card">
+        <div class="theme-preview" style="background:#fdf6e3">
+          <div class="theme-bar" style="background:#eee8d5">
+            <div class="theme-dot" style="background:#dc322f"></div>
+            <div class="theme-dot" style="background:#b58900"></div>
+            <div class="theme-dot" style="background:#859900"></div>
+          </div>
+          <div class="theme-side" style="background:#eee8d5; border-right:1px solid #ccc4a8">
+            <div class="theme-line" style="background:#2aa198;height:4px;margin-top:10px"></div>
+            <div class="theme-line" style="background:#93a1a1;margin-top:6px"></div>
+            <div class="theme-line" style="background:#93a1a1;margin-top:4px"></div>
+          </div>
+          <div class="theme-main" style="background:#fdf6e3">
+            <div class="theme-line" style="background:#657b83;width:70%;margin-top:10px"></div>
+            <div class="theme-line" style="background:#93a1a1;width:50%;margin-top:6px"></div>
+            <div class="theme-line" style="background:#2aa198;width:40%;margin-top:6px"></div>
+          </div>
+        </div>
+        <div class="theme-name" style="background:#eee8d5;color:#586e75">Solarized</div>
+      </div>
+
+      <!-- System -->
+      <div class="theme-card">
+        <div class="theme-preview" style="background:linear-gradient(135deg,#0d1117 50%,#f5f5f5 50%)">
+          <div class="theme-bar" style="background:linear-gradient(135deg,#090c10 50%,#ececec 50%)">
+            <div class="theme-dot" style="background:#e5534b"></div>
+            <div class="theme-dot" style="background:#d4a72c"></div>
+            <div class="theme-dot" style="background:#36b37e"></div>
+          </div>
+          <div style="position:absolute;bottom:10px;left:50%;transform:translateX(-50%);font-size:22px">🌓</div>
+        </div>
+        <div class="theme-name" data-i18n="theme_system">Sistema</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ ADVANCED FEATURES ═══════════════════════════════════════════════════ -->
+<div class="divider"></div>
+<section class="section">
+  <div class="container">
+    <div class="section-header reveal" style="text-align:center; margin:0 auto 56px">
+      <div class="tag" data-i18n="adv_tag">Avanzado</div>
+      <h2 class="section-title" style="margin-top:14px" data-i18n="adv_title">Potencia para usuarios exigentes</h2>
+      <p class="section-sub" style="margin:0 auto" data-i18n="adv_sub">Cada detalle pensado para el desarrollador que vive en el terminal… y prefiere no tener que hacerlo.</p>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px" class="reveal">
+
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:22px 20px">
+        <div style="font-size:1.3rem;margin-bottom:10px">⌨️</div>
+        <div style="font-size:.9rem;font-weight:700;margin-bottom:6px" data-i18n="adv1_title">Command Palette</div>
+        <div style="font-size:.8rem;color:var(--muted)" data-i18n="adv1_desc">Busca ramas, commits, comandos git y acciones con Ctrl+P. Navega sin ratón.</div>
+      </div>
+
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:22px 20px">
+        <div style="font-size:1.3rem;margin-bottom:10px">🔏</div>
+        <div style="font-size:.9rem;font-weight:700;margin-bottom:6px" data-i18n="adv2_title">GPG Signing</div>
+        <div style="font-size:.8rem;color:var(--muted)" data-i18n="adv2_desc">Firma commits con tu clave GPG. Configura clave y activa firma automática por perfil.</div>
+      </div>
+
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:22px 20px">
+        <div style="font-size:1.3rem;margin-bottom:10px">📦</div>
+        <div style="font-size:.9rem;font-weight:700;margin-bottom:6px">Git LFS</div>
+        <div style="font-size:.8rem;color:var(--muted)" data-i18n="adv3_desc">Soporte para Git Large File Storage. Instala, configura patrones y rastrea archivos grandes.</div>
+      </div>
+
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:22px 20px">
+        <div style="font-size:1.3rem;margin-bottom:10px">🗂️</div>
+        <div style="font-size:.9rem;font-weight:700;margin-bottom:6px" data-i18n="adv4_title">Historial de archivo</div>
+        <div style="font-size:.8rem;color:var(--muted)" data-i18n="adv4_desc">Sigue la historia de cualquier archivo a través de renombrados con git log --follow y blame.</div>
+      </div>
+
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:22px 20px">
+        <div style="font-size:1.3rem;margin-bottom:10px">🔄</div>
+        <div style="font-size:.9rem;font-weight:700;margin-bottom:6px" data-i18n="adv5_title">Auto-actualización</div>
+        <div style="font-size:.8rem;color:var(--muted)" data-i18n="adv5_desc">Detecta y descarga nuevas versiones automáticamente. Instala con un clic desde la barra de estado.</div>
+      </div>
+
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:22px 20px">
+        <div style="font-size:1.3rem;margin-bottom:10px">🌐</div>
+        <div style="font-size:.9rem;font-weight:700;margin-bottom:6px" data-i18n="adv6_title">Fetch automático</div>
+        <div style="font-size:.8rem;color:var(--muted)" data-i18n="adv6_desc">Actualiza referencias remotas automáticamente al enfocar la ventana. Siempre al día.</div>
+      </div>
+
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:22px 20px">
+        <div style="font-size:1.3rem;margin-bottom:10px">📌</div>
+        <div style="font-size:.9rem;font-weight:700;margin-bottom:6px" data-i18n="adv7_title">Pestañas fijadas</div>
+        <div style="font-size:.8rem;color:var(--muted)" data-i18n="adv7_desc">Fija los repositorios más usados como pestañas permanentes para acceso instantáneo.</div>
+      </div>
+
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:22px 20px">
+        <div style="font-size:1.3rem;margin-bottom:10px">✏️</div>
+        <div style="font-size:.9rem;font-weight:700;margin-bottom:6px" data-i18n="adv8_title">Amend de commits</div>
+        <div style="font-size:.8rem;color:var(--muted)" data-i18n="adv8_desc">Modifica el último commit: cambia el mensaje, agrega archivos olvidados o corrige el autor.</div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ══ CTA DOWNLOAD ═════════════════════════════════════════════════════════ -->
+<section class="section" id="download">
+  <div class="container">
+    <div class="cta-section reveal">
+      <div style="font-size:3rem;margin-bottom:16px">🐉</div>
+      <h2 class="gradient-text" data-i18n="cta_title">Descarga GitDragoon hoy</h2>
+      <p data-i18n="cta_sub">Gratis, de código abierto y sin límites. Tu flujo de trabajo en Git nunca fue tan visual.</p>
+      <div class="cta-actions">
+        <a href="#" class="btn btn-primary btn-lg" data-i18n="cta_btn_win">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"/></svg>
+          Windows
+        </a>
+        <a href="#" class="btn btn-primary btn-lg" data-i18n="cta_btn_mac">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.54 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701z"/></svg>
+          macOS
+        </a>
+        <a href="#" class="btn btn-ghost btn-lg" data-i18n="cta_btn_linux">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12.504 0c-.155 0-.315.008-.48.021C7.576.188 3.976 2.497 2.072 6 .05 9.556-.8 13.9 1 17.62c2.4 4.847 7.845 6.918 12.853 5.38 3.257-1.016 5.77-3.35 7.1-6.55.1-.2.3-.62.3-.62.2-.667.25-1.327.2-1.99C21.37 13.46 21 13.14 21 13.14s-.26-.72-.3-.88c-.3-1.17-.43-2.2-.43-2.2S19.2 7.06 17 5.3c-2.3-1.84-4.8-2.93-4.8-2.93C11.64 1.7 11.06 0 12.504 0zm-.5 4.003c.553 0 1.006.45 1.006 1.003 0 .553-.453 1.003-1.006 1.003-.553 0-1.003-.45-1.003-1.003 0-.553.45-1.003 1.003-1.003zM12 6c3.315 0 6 2.685 6 6s-2.685 6-6 6-6-2.685-6-6 2.685-6 6-6z"/></svg>
+          Linux
+        </a>
+      </div>
+      <div class="platform-chips">
+        <div class="platform-chip">✓ <span data-i18n="chip1">Sin registro</span></div>
+        <div class="platform-chip">✓ <span data-i18n="chip2">Sin telemetría</span></div>
+        <div class="platform-chip">✓ <span data-i18n="chip3">Código abierto</span></div>
+        <div class="platform-chip">✓ <span data-i18n="chip4">Gratis para siempre</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ FOOTER ══════════════════════════════════════════════════════════════ -->
+<div class="divider"></div>
+<footer>
+  <div class="container">
+    <div class="footer-inner">
+      <div class="footer-logo">
+        <span>🐉</span> GitDragoon
+        <span style="color:var(--border);margin:0 6px">·</span>
+        <span style="color:var(--muted);font-weight:400;font-size:.8rem">v0.1.0</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com" data-i18n="footer_source">Código fuente</a>
+        <a href="https://github.com" data-i18n="footer_issues">Reportar problema</a>
+        <a href="https://github.com" data-i18n="footer_license">MIT License</a>
+      </div>
+      <div style="color:var(--muted);font-size:.8rem" data-i18n="footer_copy">
+        Hecho con 🐉 por Hermes Sandoval
+      </div>
+    </div>
+  </div>
+</footer>
+
+<!-- ══ JAVASCRIPT ══════════════════════════════════════════════════════════ -->
+<script>
+  /* ── Traducciones ─────────────────────────────────────────────────── */
+  const T = {
+    es: {
+      nav_features: 'Características', nav_providers: 'Proveedores',
+      nav_themes: 'Temas', nav_download: 'Descargar', nav_cta: 'Descargar',
+      hero_badge: 'Código abierto · Multiplataforma',
+      hero_title: 'El cliente Git que merece tu repositorio',
+      hero_sub: 'Grafo de commits visual, integraciones con GitHub, GitLab, Bitbucket y más. Rápido, hermoso y libre.',
+      hero_cta_primary: '⬇ Descargar gratis', hero_cta_secondary: 'Ver en GitHub',
+      hero_meta_1: 'Windows · macOS · Linux', hero_meta_2: '100% gratuito', hero_meta_3: 'Sin cuenta requerida',
+      stat_providers: 'Proveedores soportados', stat_themes: 'Temas visuales',
+      stat_profiles: 'Perfiles de identidad', stat_platforms: 'Plataformas',
+      features_tag: 'Características',
+      features_title: 'Todo lo que necesitas para dominar Git',
+      features_sub: 'Desde el grafo de commits hasta la resolución de conflictos, GitDragoon te tiene cubierto.',
+      f1_title: 'Grafo de commits visual',
+      f1_desc: 'Visualiza el historial completo de tu repositorio con ramas, merges, tags y referencias coloreadas.',
+      f1_l1: 'Ramas y merges con color por línea', f1_l2: 'Avatares de autores (Gravatar)',
+      f1_l3: 'Tags, referencias remotas y HEAD', f1_l4: 'Diff de archivos por commit',
+      f2_title: 'Gestión completa de ramas',
+      f2_desc: 'Crea, cambia, fusiona, rebasa y elimina ramas desde la interfaz. Con soporte para stashes y operaciones avanzadas.',
+      f2_l1: 'Merge y Rebase con un clic', f2_l2: 'Stash con mensaje personalizado',
+      f2_l3: 'Cherry-pick y revert de commits', f2_l4: 'Set upstream / tracking branch',
+      f3_title: 'Pull Requests e Issues',
+      f3_desc: 'Crea, visualiza y fusiona Pull Requests directamente desde la app con 3 métodos de merge.',
+      f3_l1: 'Merge commit / Squash / Rebase', f3_l2: 'Detector de conflictos local',
+      f3_l3: 'Issues con creación de rama automática', f3_l4: 'Ver archivos modificados por PR',
+      f4_title: 'Resolución de conflictos',
+      f4_desc: 'Editor de conflictos con vista de 4 paneles: BASE, LOCAL, REMOTO y RESULTADO.',
+      f4_l1: 'Vista BASE / OURS / THEIRS / RESULTADO', f4_l2: 'Contador de conflictos restantes',
+      f4_l3: 'Stage automático al resolver', f4_l4: 'Soporte para merge y rebase',
+      f5_title: 'Perfiles de identidad',
+      f5_desc: 'Administra múltiples identidades Git con nombre, email y avatar personalizado. Cambia de perfil con un clic.',
+      f5_l1: 'Perfiles con avatar de dragón personalizado', f5_l2: 'Integraciones aisladas por perfil',
+      f5_l3: 'Cambio rápido desde la barra superior', f5_l4: 'GPG signing por perfil',
+      f6_title: 'Interfaz poderosa',
+      f6_desc: 'Múltiples repositorios en pestañas, paneles redimensionables, paleta de comandos y 6 temas.',
+      f6_l1: 'Command Palette (Ctrl+P)', f6_l2: 'Pestañas fijables (pin tabs)',
+      f6_l3: 'Paneles colapsables con rail de iconos', f6_l4: 'Notificaciones toast en tiempo real',
+      providers_tag: 'Integraciones',
+      providers_title: 'Conecta con tus proveedores favoritos',
+      providers_sub: 'Autenticación segura con token. Conecta múltiples cuentas y asígnalas a diferentes perfiles.',
+      provider_custom_host: 'Host personalizado',
+      themes_tag: 'Temas', themes_title: '6 temas, tu estilo',
+      themes_sub: 'Desde el clásico oscuro hasta el ligero Solarized. Incluye seguimiento del tema del sistema operativo.',
+      theme_dark: 'Oscuro', theme_light: 'Claro', theme_system: 'Sistema',
+      adv_tag: 'Avanzado', adv_title: 'Potencia para usuarios exigentes',
+      adv_sub: 'Cada detalle pensado para el desarrollador que vive en el terminal… y prefiere no tener que hacerlo.',
+      adv1_title: 'Command Palette', adv1_desc: 'Busca ramas, commits, comandos git y acciones con Ctrl+P. Navega sin ratón.',
+      adv2_title: 'GPG Signing', adv2_desc: 'Firma commits con tu clave GPG. Configura clave y activa firma automática por perfil.',
+      adv3_desc: 'Soporte para Git Large File Storage. Instala, configura patrones y rastrea archivos grandes.',
+      adv4_title: 'Historial de archivo', adv4_desc: 'Sigue la historia de cualquier archivo a través de renombrados con git log --follow y blame.',
+      adv5_title: 'Auto-actualización', adv5_desc: 'Detecta y descarga nuevas versiones automáticamente. Instala con un clic.',
+      adv6_title: 'Fetch automático', adv6_desc: 'Actualiza referencias remotas automáticamente al enfocar la ventana. Siempre al día.',
+      adv7_title: 'Pestañas fijadas', adv7_desc: 'Fija los repositorios más usados como pestañas permanentes para acceso instantáneo.',
+      adv8_title: 'Amend de commits', adv8_desc: 'Modifica el último commit: cambia el mensaje, agrega archivos olvidados o corrige el autor.',
+      cta_title: 'Descarga GitDragoon hoy',
+      cta_sub: 'Gratis, de código abierto y sin límites. Tu flujo de trabajo en Git nunca fue tan visual.',
+      cta_btn_win: '🪟 Windows', cta_btn_mac: '🍎 macOS', cta_btn_linux: '🐧 Linux',
+      chip1: 'Sin registro', chip2: 'Sin telemetría', chip3: 'Código abierto', chip4: 'Gratis para siempre',
+      footer_source: 'Código fuente', footer_issues: 'Reportar problema',
+      footer_license: 'MIT License', footer_copy: 'Hecho con 🐉 por Hermes Sandoval',
+    },
+    en: {
+      nav_features: 'Features', nav_providers: 'Providers',
+      nav_themes: 'Themes', nav_download: 'Download', nav_cta: 'Download',
+      hero_badge: 'Open source · Cross-platform',
+      hero_title: 'The Git client your repository deserves',
+      hero_sub: 'Visual commit graph, integrations with GitHub, GitLab, Bitbucket and more. Fast, beautiful and free.',
+      hero_cta_primary: '⬇ Download free', hero_cta_secondary: 'View on GitHub',
+      hero_meta_1: 'Windows · macOS · Linux', hero_meta_2: '100% free', hero_meta_3: 'No account required',
+      stat_providers: 'Supported providers', stat_themes: 'Visual themes',
+      stat_profiles: 'Identity profiles', stat_platforms: 'Platforms',
+      features_tag: 'Features',
+      features_title: 'Everything you need to master Git',
+      features_sub: 'From commit graph to conflict resolution, GitDragoon has you covered.',
+      f1_title: 'Visual commit graph',
+      f1_desc: 'Visualize your full repository history with colored branches, merges, tags and references.',
+      f1_l1: 'Colored branches and merges', f1_l2: 'Author avatars (Gravatar)',
+      f1_l3: 'Tags, remote references and HEAD', f1_l4: 'File diff per commit',
+      f2_title: 'Complete branch management',
+      f2_desc: 'Create, switch, merge, rebase and delete branches from the UI. With stash support and advanced operations.',
+      f2_l1: 'One-click Merge and Rebase', f2_l2: 'Stash with custom message',
+      f2_l3: 'Cherry-pick and revert commits', f2_l4: 'Set upstream / tracking branch',
+      f3_title: 'Pull Requests & Issues',
+      f3_desc: 'Create, view and merge Pull Requests directly from the app with 3 merge methods.',
+      f3_l1: 'Merge commit / Squash / Rebase', f3_l2: 'Local conflict detector',
+      f3_l3: 'Issues with automatic branch creation', f3_l4: 'View files changed in PR',
+      f4_title: 'Conflict resolution',
+      f4_desc: 'Conflict editor with 4-panel view: BASE, LOCAL, REMOTE and RESULT.',
+      f4_l1: 'BASE / OURS / THEIRS / RESULT view', f4_l2: 'Remaining conflict counter',
+      f4_l3: 'Auto-stage on resolve', f4_l4: 'Merge and rebase support',
+      f5_title: 'Identity profiles',
+      f5_desc: 'Manage multiple Git identities with name, email and custom avatar. Switch profiles with one click.',
+      f5_l1: 'Profiles with custom dragon avatar', f5_l2: 'Isolated integrations per profile',
+      f5_l3: 'Quick switch from top bar', f5_l4: 'GPG signing per profile',
+      f6_title: 'Powerful interface',
+      f6_desc: 'Multiple repos in tabs, resizable panels, command palette and 6 visual themes.',
+      f6_l1: 'Command Palette (Ctrl+P)', f6_l2: 'Pinnable tabs',
+      f6_l3: 'Collapsible panels with icon rail', f6_l4: 'Real-time toast notifications',
+      providers_tag: 'Integrations',
+      providers_title: 'Connect with your favorite providers',
+      providers_sub: 'Secure token-based authentication. Connect multiple accounts and assign them to different profiles.',
+      provider_custom_host: 'Custom host',
+      themes_tag: 'Themes', themes_title: '6 themes, your style',
+      themes_sub: 'From classic dark to light Solarized. Includes OS theme tracking.',
+      theme_dark: 'Dark', theme_light: 'Light', theme_system: 'System',
+      adv_tag: 'Advanced', adv_title: 'Power for demanding developers',
+      adv_sub: 'Every detail designed for the developer who lives in the terminal… and prefers not to have to.',
+      adv1_title: 'Command Palette', adv1_desc: 'Search branches, commits, git commands and actions with Ctrl+P. Navigate without a mouse.',
+      adv2_title: 'GPG Signing', adv2_desc: 'Sign commits with your GPG key. Configure key and enable automatic signing per profile.',
+      adv3_desc: 'Git Large File Storage support. Install, configure patterns and track large files.',
+      adv4_title: 'File history', adv4_desc: 'Track any file\'s history through renames with git log --follow and blame.',
+      adv5_title: 'Auto-update', adv5_desc: 'Detects and downloads new versions automatically. Install with one click.',
+      adv6_title: 'Auto-fetch', adv6_desc: 'Updates remote references automatically when focusing the window. Always up to date.',
+      adv7_title: 'Pinned tabs', adv7_desc: 'Pin your most used repositories as permanent tabs for instant access.',
+      adv8_title: 'Commit amend', adv8_desc: 'Modify the last commit: change the message, add forgotten files or fix the author.',
+      cta_title: 'Download GitDragoon today',
+      cta_sub: 'Free, open source and unlimited. Your Git workflow was never this visual.',
+      cta_btn_win: '🪟 Windows', cta_btn_mac: '🍎 macOS', cta_btn_linux: '🐧 Linux',
+      chip1: 'No sign-up', chip2: 'No telemetry', chip3: 'Open source', chip4: 'Free forever',
+      footer_source: 'Source code', footer_issues: 'Report issue',
+      footer_license: 'MIT License', footer_copy: 'Made with 🐉 by Hermes Sandoval',
+    }
+  }
+
+  let lang = localStorage.getItem('lang') || 'es'
+
+  function applyLang() {
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const key = el.dataset.i18n
+      if (T[lang][key]) el.textContent = T[lang][key]
+    })
+    document.documentElement.lang = lang
+    const toggle = document.getElementById('lang-toggle')
+    const flag   = document.getElementById('lang-flag')
+    const label  = document.getElementById('lang-label')
+    if (lang === 'es') { flag.textContent = '🇬🇧'; label.textContent = 'English' }
+    else               { flag.textContent = '🇪🇸'; label.textContent = 'Español' }
+    localStorage.setItem('lang', lang)
+  }
+
+  function toggleLang() {
+    lang = lang === 'es' ? 'en' : 'es'
+    applyLang()
+  }
+
+  applyLang()
+
+  /* ── Enlaces reales ───────────────────────────────────────────────── */
+  /* git-dragoon (código fuente) es privado — footer_source/footer_license
+     y el CTA "Ver en GitHub" van a 404 para visitantes sin acceso; eso es
+     una decisión ya tomada, no un bug de este script. Los reportes de bug
+     van al repo de releases (público) en vez del de código. */
+  ;(function () {
+    const RELEASES_REPO = 'hsandovaltides/git-dragoon-releases'
+    const SOURCE_REPO   = 'hsandovaltides/git-dragoon'
+
+    document.querySelectorAll('[data-i18n="hero_cta_secondary"], [data-i18n="footer_source"], [data-i18n="footer_license"]')
+      .forEach((el) => { el.href = `https://github.com/${SOURCE_REPO}` })
+    const issuesLink = document.querySelector('[data-i18n="footer_issues"]')
+    if (issuesLink) issuesLink.href = `https://github.com/${RELEASES_REPO}/issues`
+
+    // Fallback inmediato a la página de releases; si el fetch de abajo
+    // encuentra el instalador exacto de cada plataforma, lo pisa.
+    const releasesPage = `https://github.com/${RELEASES_REPO}/releases/latest`
+    const downloadButtons = document.querySelectorAll('[data-i18n^="cta_btn_"]')
+    downloadButtons.forEach((a) => { a.href = releasesPage })
+
+    fetch(`https://github.com/${RELEASES_REPO}/releases/latest/download/latest.json`)
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((data) => {
+        const urls = {
+          cta_btn_win: data.platforms?.['windows-x86_64']?.url,
+          cta_btn_mac: data.platforms?.['darwin-aarch64']?.url,
+          cta_btn_linux: data.platforms?.['linux-x86_64']?.url,
+        }
+        downloadButtons.forEach((a) => {
+          const url = urls[a.dataset.i18n]
+          if (url) a.href = url
+        })
+      })
+      .catch(() => {}) // sin conexión / rate limit: se queda con releasesPage
+  })()
+
+  /* ── Scroll reveal ────────────────────────────────────────────────── */
+  const observer = new IntersectionObserver(
+    entries => entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible') }),
+    { threshold: 0.1, rootMargin: '0px 0px -40px 0px' }
+  )
+  document.querySelectorAll('.reveal').forEach(el => observer.observe(el))
+</script>
+</body>
+</html>
